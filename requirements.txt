@@ -1,0 +1,6 @@
+# Runtime dependencies
+mysql-connector-python==26.10.0
+pymongo==4.20.3
+
+# Development and test dependency
+pytest==9.2.0

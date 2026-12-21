@@ -38,7 +38,15 @@ erDiagram
 
 ## Setup Instructions
 
-### 1. MySQL Database Setup
+### 1. Install Python Dependencies
+Create and activate a virtual environment, then install the required packages:
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. MySQL Database Setup
 Run the following commands to initialize the MySQL database and load sample data:
 ```bash
 mysql -u root -p < sql/01_schema.sql
@@ -50,7 +58,7 @@ cp config.example.ini config.ini
 ```
 `config.ini` is intentionally excluded from Git because it contains local credentials.
 
-### 2. MongoDB Setup (Optional / Python Track)
+### 3. MongoDB Setup (Optional / Python Track)
 If MongoDB is not installed on Manjaro Linux, you can install and start it (or run it via Docker):
 ```bash
 # Using Docker (quickest):
@@ -58,12 +66,12 @@ docker run -d --name smart-building-mongo -p 27017:27017 mongo:latest
 ```
 *(Note: If MongoDB is not running, the application still runs normally and skips MongoDB logging gracefully.)*
 
-### 3. Running the Application
+### 4. Running the Application
 ```bash
 .venv/bin/python -m main.main_module
 ```
 
-### 4. Running Unit Tests
+### 5. Running Unit Tests
 ```bash
 .venv/bin/pytest -v
 ```

@@ -47,6 +47,36 @@ class MainModule:
             raise ValidationException("Input cannot be empty.")
         return val
 
+    @staticmethod
+    def _print_section(title: str) -> None:
+        """Print a consistent heading for every console result."""
+        print(f"\n{'=' * 72}\n  {title}\n{'=' * 72}")
+
+    @staticmethod
+    def _print_table(headers, rows) -> None:
+        """Print rows as a readable ASCII table without external packages."""
+        values = [[str(value) if value is not None else "-" for value in row] for row in rows]
+        if not values:
+            print("  No records found.")
+            return
+        widths = [len(header) for header in headers]
+        for row in values:
+            for index, value in enumerate(row):
+                widths[index] = max(widths[index], len(value))
+        border = "+" + "+".join("-" * (width + 2) for width in widths) + "+"
+        print(border)
+        print("|" + "|".join(f" {header:<{widths[index]}} " for index, header in enumerate(headers)) + "|")
+        print(border)
+        for row in values:
+            print("|" + "|".join(f" {value:<{widths[index]}} " for index, value in enumerate(row)) + "|")
+        print(border)
+
+    @staticmethod
+    def _print_success(title: str, fields) -> None:
+        print(f"\n  [SUCCESS] {title}")
+        for label, value in fields:
+            print(f"  {label:<18}: {value}")
+
     def _print_menu(self) -> None:
         print("\n" + "=" * 60)
         print("  IoT Smart Building Energy & Occupancy Monitor")
@@ -86,7 +116,7 @@ class MainModule:
                     address = self._read_non_empty("Address: ")
                     floors = self._read_int("Total floors: ")
                     b = self._service.register_building(Building(name=name, address=address, total_floors=floors))
-                    print(f"Registered: {b}")
+                    self._print_success("Building registered", [("Building ID", b.building_id), ("Name", b.name), ("Address", b.address), ("Total floors", b.total_floors)])
 
                 elif choice == "2":
                     b_id = self._read_int("Building ID: ")
@@ -94,7 +124,7 @@ class MainModule:
                     floor = self._read_int("Floor number: ")
                     z_type = self._read_non_empty("Zone type (e.g., OFFICE, LAB, DATA_CENTER): ")
                     z = self._service.register_zone(Zone(building_id=b_id, name=name, floor_number=floor, zone_type=z_type))
-                    print(f"Registered: {z}")
+                    self._print_success("Zone registered", [("Zone ID", z.zone_id), ("Building ID", z.building_id), ("Name", z.name), ("Floor", z.floor_number), ("Type", z.zone_type)])
 
                 elif choice == "3":
                     z_id = self._read_int("Zone ID: ")
@@ -104,35 +134,31 @@ class MainModule:
                     d = self._service.register_device(
                         Device(zone_id=z_id, device_name=d_name, device_type=d_type, serial_number=serial)
                     )
-                    print(f"Registered: {d}")
+                    self._print_success("Device registered", [("Device ID", d.device_id), ("Zone ID", d.zone_id), ("Name", d.device_name), ("Type", d.device_type), ("Serial no.", d.serial_number), ("Status", d.status)])
 
                 elif choice == "4":
-                    print("\n--- Buildings ---")
-                    print(f"  {'ID':<4} {'Name':<25} {'Floors':<7} {'Address'}")
-                    print("  " + "-" * 65)
-                    for b in self._service.list_buildings():
-                        print(f"  {b.building_id:<4} {b.name:<25} {b.total_floors:<7} {b.address}")
-                    print("\n--- Devices ---")
-                    print(f"  {'ID':<4} {'Zone':<5} {'Name':<16} {'Type':<13} {'Status':<9} {'Serial'}")
-                    print("  " + "-" * 65)
-                    for d in self._service.list_devices():
-                        print(f"  {d.device_id:<4} {d.zone_id:<5} {d.device_name:<16} {d.device_type:<13} {d.status:<9} {d.serial_number}")
+                    self._print_section("Registered Buildings")
+                    buildings = self._service.list_buildings()
+                    self._print_table(["ID", "Name", "Floors", "Address"], [(b.building_id, b.name, b.total_floors, b.address) for b in buildings])
+                    self._print_section("Registered Devices")
+                    devices = self._service.list_devices()
+                    self._print_table(["ID", "Zone", "Name", "Type", "Status", "Serial number"], [(d.device_id, d.zone_id, d.device_name, d.device_type, d.status, d.serial_number) for d in devices])
 
                 elif choice == "5":
                     d_id = self._read_int("Device ID: ")
                     val = self._read_decimal("Metric value: ")
                     unit = self._read_non_empty("Unit (C / kWh / count): ")
                     reading, alert = self._service.add_reading(Reading(device_id=d_id, metric_value=val, unit=unit))
-                    print(f"Saved: {reading}")
+                    self._print_success("Sensor reading saved", [("Reading ID", reading.reading_id), ("Device ID", reading.device_id), ("Value", f"{reading.metric_value} {reading.unit}"), ("Recorded at", reading.recorded_at)])
                     if alert:
-                        print(f"ALERT RAISED: {alert}")
+                        self._print_success("Threshold alert raised", [("Alert ID", alert.alert_id), ("Severity", alert.severity), ("Message", alert.message)])
 
                 elif choice == "6":
                     d_id = self._read_int("Device ID to simulate: ")
                     count = self._read_int("Number of readings to generate: ")
                     results = self._service.simulate_readings(d_id, count=count)
-                    for r, a in results:
-                        print(f"  Simulated: {r}" + (f" -> ALERT: {a.message}" if a else ""))
+                    self._print_section(f"Simulated Readings — Device {d_id}")
+                    self._print_table(["Reading ID", "Value", "Unit", "Alert"], [(r.reading_id, r.metric_value, r.unit, a.message if a else "No alert") for r, a in results])
 
                 elif choice == "7":
                     r_name = self._read_non_empty("Rule name: ")
@@ -143,89 +169,74 @@ class MainModule:
                     rule = self._service.create_threshold_rule(
                         ThresholdRule(rule_name=r_name, device_type=d_type, min_value=min_v, max_value=max_v, severity=sev)
                     )
-                    print(f"Created: {rule}")
+                    self._print_success("Threshold rule created", [("Rule ID", rule.rule_id), ("Name", rule.rule_name), ("Device type", rule.device_type), ("Allowed range", f"{rule.min_value} to {rule.max_value}"), ("Severity", rule.severity)])
                     d_id = self._read_int("Assign to Device ID: ")
                     self._service.assign_rule_to_device(d_id, rule.rule_id)
-                    print(f"Assigned Rule {rule.rule_id} to Device {d_id}.")
+                    self._print_success("Rule assigned to device", [("Rule ID", rule.rule_id), ("Device ID", d_id)])
 
                 elif choice == "8":
                     alerts = self._service.list_alerts()
-                    if not alerts:
-                        print("No alerts found.")
-                    else:
-                        print(f"\n  {'ID':<4} {'Dev':<4} {'Severity':<9} {'Ack':<5} {'Message'}")
-                        print("  " + "-" * 65)
-                        for a in alerts:
-                            ack = "Yes" if a.is_acknowledged else "No"
-                            print(f"  {a.alert_id:<4} {a.device_id:<4} {a.severity:<9} {ack:<5} {a.message}")
+                    self._print_section("Threshold Alerts")
+                    self._print_table(["Alert ID", "Device ID", "Rule ID", "Severity", "Acknowledged", "Message", "Raised at"], [(a.alert_id, a.device_id, a.rule_id, a.severity, "Yes" if a.is_acknowledged else "No", a.message, a.raised_at) for a in alerts])
 
                 elif choice == "9":
                     marked = self._service.mark_silent_devices_offline(30)
-                    print(f"Marked {len(marked)} silent device(s) OFFLINE.")
-                    for d in marked:
-                        print(f"  {d}")
+                    self._print_section("Silent Device Check")
+                    print(f"  Devices marked OFFLINE: {len(marked)}")
+                    self._print_table(["Device ID", "Name", "Type", "Last reading"], [(d.device_id, d.device_name, d.device_type, d.last_reading_at) for d in marked])
 
                 elif choice == "10":
                     d_id = self._read_int("Faulty Device ID: ")
                     desc = self._read_non_empty("Work order description: ")
                     wo = self._service.create_work_order(WorkOrder(device_id=d_id, description=desc))
-                    print(f"Created: {wo}")
+                    self._print_success("Work order created", [("Work Order ID", wo.work_order_id), ("Device ID", wo.device_id), ("Description", wo.description), ("Status", wo.status), ("Created at", wo.created_at)])
 
                 elif choice == "11":
-                    print("\n--- Technicians ---")
-                    print(f"  {'ID':<4} {'Name':<20} {'Available':<10} {'Email'}")
-                    print("  " + "-" * 60)
-                    for t in self._service.list_technicians():
-                        avail = "Yes" if t.is_available else "No"
-                        print(f"  {t.technician_id:<4} {t.full_name:<20} {avail:<10} {t.email}")
+                    self._print_section("Technician Availability")
+                    technicians = self._service.list_technicians()
+                    self._print_table(["ID", "Name", "Available", "Email", "Phone"], [(t.technician_id, t.full_name, "Yes" if t.is_available else "No", t.email, t.phone) for t in technicians])
                     wo_id = self._read_int("Work Order ID: ")
                     tech_id = self._read_int("Technician ID: ")
                     wo = self._service.assign_work_order(wo_id, tech_id)
-                    print(f"Assigned: {wo}")
+                    self._print_success("Work order assigned", [("Work Order ID", wo.work_order_id), ("Technician ID", wo.technician_id), ("Status", wo.status), ("Assigned at", wo.assigned_at)])
 
                 elif choice == "12":
                     wo_id = self._read_int("Work Order ID to close: ")
                     notes = self._read_non_empty("Resolution notes: ")
                     wo = self._service.close_work_order(wo_id, notes)
-                    print(f"Closed: {wo}")
+                    self._print_success("Work order closed", [("Work Order ID", wo.work_order_id), ("Status", wo.status), ("Resolution", wo.resolution_notes), ("Closed at", wo.closed_at)])
 
                 elif choice == "13":
                     z_id = self._read_int("Zone ID: ")
                     cost = self._service.calculate_zone_energy_cost(z_id)
-                    print(f"\n--- Zone {z_id} Energy Cost ---")
-                    print(f"  Total kWh : {cost['total_kwh']}")
-                    print(f"  Slab 1    : {cost['slab1_kwh']} kWh -> Rs. {cost['slab1_cost']}")
-                    print(f"  Slab 2    : {cost['slab2_kwh']} kWh -> Rs. {cost['slab2_cost']}")
-                    print(f"  Total Cost: Rs. {cost['total_cost']}")
+                    self._print_section(f"Zone {z_id} — Energy Cost")
+                    self._print_table(["Tariff slab", "Usage", "Rate", "Cost"], [("Slab 1 (first 100 kWh)", f"{cost['slab1_kwh']} kWh", "Rs. 5.50/kWh", f"Rs. {cost['slab1_cost']}"), ("Slab 2 (above 100 kWh)", f"{cost['slab2_kwh']} kWh", "Rs. 8.00/kWh", f"Rs. {cost['slab2_cost']}")])
+                    print(f"\n  Total energy used : {cost['total_kwh']} kWh")
+                    print(f"  Total energy cost : Rs. {cost['total_cost']}")
 
                 elif choice == "14":
                     rows = self._service.report_energy_per_zone_per_day()
-                    print("\n--- R1: Energy Used per Zone per Day ---")
-                    for r in rows:
-                        print(f"  {r['reading_date']} | {r['building_name']} - {r['zone_name']}: {r['total_kwh']} kWh")
+                    self._print_section("R1 — Energy Used per Zone per Day")
+                    self._print_table(["Date", "Building", "Zone", "Energy used (kWh)"], [(r["reading_date"], r["building_name"], r["zone_name"], r["total_kwh"]) for r in rows])
 
                 elif choice == "15":
                     rows = self._service.report_offline_devices()
-                    print("\n--- R2: Currently Offline Devices ---")
-                    for r in rows:
-                        print(f"  #{r['device_id']} {r['device_name']} ({r['building_name']} / {r['zone_name']}) - Last: {r['last_reading_at']}")
+                    self._print_section("R2 — Currently Offline Devices")
+                    self._print_table(["Device ID", "Device", "Type", "Building", "Zone", "Last reading"], [(r["device_id"], r["device_name"], r["device_type"], r["building_name"], r["zone_name"], r["last_reading_at"]) for r in rows])
 
                 elif choice == "16":
                     rows = self._service.report_work_orders_by_status()
-                    print("\n--- R3: Work Orders by Status ---")
-                    for r in rows:
-                        print(f"  {r['status']}: {r['total_orders']} -> {r['work_order_details']}")
+                    self._print_section("R3 — Work Orders by Status")
+                    self._print_table(["Status", "Total orders", "Work-order details"], [(r["status"], r["total_orders"], r["work_order_details"]) for r in rows])
 
                 elif choice == "17":
-                    print("\n--- MongoDB Activity Counts by Operation ---")
+                    self._print_section("MongoDB Activity Log")
+                    print("\n  Activity Counts by Operation")
                     counts = self._mongo_dao.count_by_operation_type()
                     if not counts:
                         print("  (No MongoDB logs found or MongoDB is not running)")
                     else:
-                        print(f"  {'Operation':<30} {'Count'}")
-                        print("  " + "-" * 38)
-                        for c in counts:
-                            print(f"  {c['_id']:<30} {c['count']}")
+                        self._print_table(["Operation", "Count"], [(c["_id"], c["count"]) for c in counts])
 
                     rec_str = input("\nFilter by Record ID (or press Enter to view recent logs): ").strip()
                     if rec_str:
@@ -240,13 +251,12 @@ class MainModule:
                             print("  (No recent activity logs found)")
 
                     if docs:
-                        print(f"\n  {'Timestamp':<20} {'Operation':<24} {'RecID':<6} {'Actor':<16} {'Details'}")
-                        print("  " + "-" * 85)
+                        formatted_docs = []
                         for doc in docs:
                             ts = doc.get("timestamp")
                             ts_str = ts.strftime("%Y-%m-%d %H:%M:%S") if hasattr(ts, "strftime") else str(ts)
-                            rec_id = str(doc.get("record_id", "-"))
-                            print(f"  {ts_str:<20} {doc.get('operation_name', ''):<24} {rec_id:<6} {doc.get('performed_by', ''):<16} {doc.get('details', {})}")
+                            formatted_docs.append((ts_str, doc.get("operation_name", ""), doc.get("record_id", "-"), doc.get("performed_by", ""), doc.get("details", {})))
+                        self._print_table(["Timestamp", "Operation", "Record ID", "Actor", "Details"], formatted_docs)
 
                 else:
                     print("Invalid choice. Please select a valid option.")
