@@ -72,6 +72,3 @@ docker run -d --name smart-building-mongo -p 27017:27017 mongo:latest
 - **MySQL Dialect**: Adapted from T-SQL to MySQL per user preference.
 - **Physical Ranges (BR1)**: Temperature `[-50, 100] °C`, Power Meter `[0, 10000] kWh`, Occupancy `[0, 5000] count`.
 - **Two-Slab Tariff (FR5)**: First `100.00 kWh` at `Rs. 5.50/kWh`; usage above `100.00 kWh` at `Rs. 8.00/kWh` (calculated using `decimal.Decimal`).
-
-## AI Assistant Acknowledgment
-This project was developed with assistance from an AI coding assistant.
